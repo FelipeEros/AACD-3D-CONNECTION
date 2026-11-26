@@ -39,9 +39,11 @@
     || notificationPanel?.querySelector('.notification-mark-read');
   const notificationEmpty = document.querySelector('.notification-empty');
   const readKey = `aacd3d.notificacoes.lidas.${usuario?.id || 'instituicao'}`;
+  const readAllKey = `aacd3d.notificacoes.tudo-lido.${usuario?.id || 'instituicao'}`;
   const preferenceKey = `aacd3d.notificacoes.${usuario?.instituicao_id || 'local'}`;
   let notifications = [];
   let readIds = loadReadIds();
+  let readAllAt = loadReadAllAt();
 
   if (!notificationButton || !notificationMenu || !notificationPanel
     || !notificationList || !notificationBadge || !markNotificationsRead || !notificationEmpty) return;
@@ -56,6 +58,18 @@
 
   function saveReadIds() {
     localStorage.setItem(readKey, JSON.stringify([...readIds].slice(-300)));
+  }
+
+  function loadReadAllAt() {
+    const value = Number(localStorage.getItem(readAllKey) || 0);
+    return Number.isFinite(value) ? value : 0;
+  }
+
+  function foiLida(item) {
+    if (readIds.has(item.id)) return true;
+    const parsedTime = item.data ? new Date(item.data).getTime() : 0;
+    const notificationTime = Number.isFinite(parsedTime) ? parsedTime : 0;
+    return readAllAt > 0 && notificationTime > 0 && notificationTime <= readAllAt;
   }
 
   function idade(value) {
@@ -150,7 +164,8 @@
   }
 
   function renderizar() {
-    notificationList.innerHTML = notifications.length ? notifications.map((item) => `
+    const unreadNotifications = notifications.filter((item) => !foiLida(item));
+    notificationList.innerHTML = unreadNotifications.length ? unreadNotifications.map((item) => `
       <a class="notification-item ${readIds.has(item.id) ? '' : 'unread'}" href="${item.href}" data-notification-id="${escapeHtml(item.id)}">
         <span class="notification-icon ${item.tipo}"><i class="bi ${item.icone}" aria-hidden="true"></i></span>
         <span><strong>${escapeHtml(item.titulo)}</strong><small>${escapeHtml(item.texto)}</small><time>${escapeHtml(idade(item.data))}</time></span>
@@ -159,19 +174,19 @@
       item.addEventListener('click', () => {
         readIds.add(item.dataset.notificationId);
         saveReadIds();
-        updateCount();
+        renderizar();
       });
     });
     updateCount();
   }
 
   function updateCount() {
-    const unread = notifications.filter((item) => !readIds.has(item.id)).length;
+    const unread = notifications.filter((item) => !foiLida(item)).length;
     notificationBadge.textContent = unread;
-    notificationBadge.hidden = false;
+    notificationBadge.hidden = unread === 0;
     markNotificationsRead.disabled = unread === 0;
     notificationEmpty.classList.toggle('visible', unread === 0);
-    notificationList.classList.toggle('is-empty', notifications.length === 0);
+    notificationList.classList.toggle('is-empty', unread === 0);
   }
 
   function closeNotifications() {
@@ -192,8 +207,15 @@
   notificationButton.addEventListener('click', alternarPainel);
   markNotificationsRead.addEventListener('click', () => {
     notifications.forEach((item) => readIds.add(item.id));
+    readAllAt = Date.now();
     saveReadIds();
-    updateCount();
+    localStorage.setItem(readAllKey, String(readAllAt));
+    notificationList.innerHTML = '';
+    notificationList.classList.add('is-empty');
+    notificationBadge.textContent = '0';
+    notificationBadge.hidden = true;
+    markNotificationsRead.disabled = true;
+    notificationEmpty.classList.add('visible');
   });
   document.addEventListener('click', (event) => {
     if (!notificationMenu.contains(event.target)) closeNotifications();

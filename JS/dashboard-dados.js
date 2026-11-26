@@ -21,12 +21,6 @@
     donut.querySelector('small').textContent = 'carregando';
     legend.innerHTML = '<p style="color:#766d6d;font-size:10px">Carregando dados...</p>';
 
-    document.querySelector('.notification-badge')?.setAttribute('hidden', '');
-    const notificationList = document.querySelector('.notification-list');
-    if (notificationList) {
-      notificationList.innerHTML = '';
-      notificationList.classList.add('is-empty');
-    }
   }
 
   iniciarCarregamento();

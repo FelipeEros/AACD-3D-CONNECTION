@@ -6,6 +6,10 @@ function createProfileMenu(button) {
   button.parentNode.insertBefore(wrapper, button);
   wrapper.appendChild(button);
 
+  const settingsHref = window.AACD?.usuario?.perfil === 'instituicao'
+    ? 'Tela_Configuracoes_Parceira.html'
+    : 'Tela_Configuracoes.html';
+
   const menu = document.createElement('div');
   menu.className = 'profile-dropdown';
   menu.id = 'profileMenu';
@@ -21,7 +25,7 @@ function createProfileMenu(button) {
     </div>
     <div class="profile-menu-links">
       <button class="profile-menu-action" type="button" role="menuitem" data-profile-action="open"><i class="bi bi-person" aria-hidden="true"></i>Meu perfil</button>
-      <a href="mailto:suporte@aacd.org" role="menuitem"><i class="bi bi-question-circle" aria-hidden="true"></i>Ajuda e suporte</a>
+      <a href="${settingsHref}" role="menuitem"><i class="bi bi-gear" aria-hidden="true"></i>Configurações</a>
     </div>
     <a class="profile-logout" href="Tela_Login.html" role="menuitem"><i class="bi bi-box-arrow-right" aria-hidden="true"></i>Sair da conta</a>
   `;
@@ -54,15 +58,14 @@ function createProfileModal() {
           <div><strong>João da Silva</strong><span>Administrador AACD</span></div>
         </div>
         <div class="profile-fields">
-          <label><span>Nome completo</span><input type="text" value="João da Silva" /></label>
-          <label><span>E-mail</span><input type="email" value="administrador@aacd.org" /></label>
-          <label><span>Telefone</span><input type="tel" value="(11) 99999-9999" /></label>
-          <label><span>Cargo</span><input type="text" value="Administrador AACD" /></label>
+          <label><span>Nome de acesso</span><input id="profileNameField" type="text" value="João da Silva" readonly /></label>
+          <label><span>E-mail</span><input id="profileEmailField" type="email" value="administrador@aacd.org" readonly /></label>
+          <label><span>Tipo de conta</span><input id="profileRoleField" type="text" value="Equipe AACD" readonly /></label>
+          <label><span>Instituição</span><input id="profileInstitutionField" type="text" value="AACD Central" readonly /></label>
         </div>
       </div>
       <footer class="profile-modal-footer">
-        <button class="profile-modal-secondary" type="button" data-profile-action="close">Cancelar</button>
-        <button class="profile-modal-primary" type="button" data-profile-action="save">Salvar alterações</button>
+        <button class="profile-modal-secondary" type="button" data-profile-action="close">Fechar</button>
       </footer>
     </section>
   `;
@@ -111,10 +114,20 @@ function createNotificationMenu(button) {
   }
 
   const readKey = `aacd3d.notificacoes.lidas.${window.AACD?.usuario?.id || 'aacd'}`;
+  const readAllKey = `aacd3d.notificacoes.tudo-lido.${window.AACD?.usuario?.id || 'aacd'}`;
   const preferenceKey = 'aacd3d.notificacoes.aacd';
   let readIds = new Set();
   let notifications = [];
+  let readAllAt = 0;
   try { readIds = new Set(JSON.parse(localStorage.getItem(readKey) || '[]')); } catch { /* usa conjunto vazio */ }
+  try { readAllAt = Number(localStorage.getItem(readAllKey) || 0) || 0; } catch { readAllAt = 0; }
+
+  function isRead(item) {
+    if (readIds.has(item.id)) return true;
+    const parsedTime = item.date ? new Date(item.date).getTime() : 0;
+    const notificationTime = Number.isFinite(parsedTime) ? parsedTime : 0;
+    return readAllAt > 0 && notificationTime > 0 && notificationTime <= readAllAt;
+  }
 
   function preferences() {
     try {
@@ -136,18 +149,19 @@ function createNotificationMenu(button) {
   }
 
   function updateCount() {
-    const unread = notifications.filter((item) => !readIds.has(item.id)).length;
+    const unread = notifications.filter((item) => !isRead(item)).length;
     badge.textContent = unread;
     badge.hidden = unread === 0;
     if (markRead) markRead.disabled = unread === 0;
-    list.classList.toggle('is-empty', notifications.length === 0);
+    list.classList.toggle('is-empty', unread === 0);
     empty.classList.toggle('visible', unread === 0);
   }
 
   function render() {
-    list.innerHTML = notifications.length
-      ? notifications.map((item) => `
-        <a class="notification-item ${readIds.has(item.id) ? '' : 'unread'}" href="${item.href}" data-notification-id="${window.AACD.escapeHtml(item.id)}">
+    const unreadNotifications = notifications.filter((item) => !isRead(item));
+    list.innerHTML = unreadNotifications.length
+      ? unreadNotifications.map((item) => `
+        <a class="notification-item unread" href="${item.href}" data-notification-id="${window.AACD.escapeHtml(item.id)}">
           <span class="notification-icon ${item.type}"><i class="bi ${item.icon}" aria-hidden="true"></i></span>
           <span><strong>${window.AACD.escapeHtml(item.title)}</strong><small>${window.AACD.escapeHtml(item.text)}</small><time>${window.AACD.escapeHtml(age(item.date))}</time></span>
         </a>`).join('')
@@ -156,7 +170,7 @@ function createNotificationMenu(button) {
       item.addEventListener('click', () => {
         readIds.add(item.dataset.notificationId);
         localStorage.setItem(readKey, JSON.stringify([...readIds].slice(-300)));
-        updateCount();
+        render();
       });
     });
     updateCount();
@@ -172,6 +186,40 @@ function createNotificationMenu(button) {
       config.manutencao ? window.AACD.api('/impressoras', { query: { limit: 100 } }).catch(() => ({ data: [] })) : Promise.resolve({ data: [] }),
     ]);
     const novas = [];
+    if (config.aacd) {
+      const institutionNames = new Map(
+        (institutions.data || []).map(institution => [institution.id, institution.nome || 'Instituição'])
+      );
+      const conversations = (institutions.data || [])
+        .filter(institution => !['pendente', 'rejeitada', 'recusada', 'inativa', 'desativada'].includes(
+          String(institution.status || '').toLowerCase()
+        ));
+
+      await Promise.all(conversations.map(async (institution) => {
+        try {
+          const result = await window.AACD.api('/mensagens', {
+            query: { instituicao_id: institution.id, limit: 100 }
+          });
+          const messages = Array.isArray(result) ? result : result?.data || [];
+
+          messages
+            .filter(message => message.remetente_id !== window.AACD?.usuario?.id)
+            .forEach(message => {
+              novas.push({
+                id: `mensagem:${message.id}`,
+                type: 'message',
+                title: 'Nova mensagem',
+                text: `${institutionNames.get(institution.id)}: ${String(message.conteudo || '').slice(0, 100)}`,
+                href: 'Tela_Mensagens.html',
+                icon: 'bi-chat-dots',
+                date: message.criado_em || message.created_at,
+              });
+            });
+        } catch {
+          // A falta de uma conversa não invalida as demais notificações.
+        }
+      }));
+    }
     (institutions.data || []).filter((item) => String(item.status).toLowerCase() === 'pendente').forEach((item) => {
       novas.push({
         id: `instituicao:${item.id}:pendente`,
@@ -241,8 +289,15 @@ function createNotificationMenu(button) {
   if (markRead) {
     markRead.addEventListener('click', () => {
       notifications.forEach((item) => readIds.add(item.id));
+      readAllAt = Date.now();
       localStorage.setItem(readKey, JSON.stringify([...readIds].slice(-300)));
-      render();
+      localStorage.setItem(readAllKey, String(readAllAt));
+      list.innerHTML = '';
+      list.classList.add('is-empty');
+      badge.textContent = '0';
+      badge.hidden = true;
+      markRead.disabled = true;
+      empty.classList.add('visible');
     });
   }
   window.addEventListener('aacd3d-notificacoes-preferencias', () => {
@@ -260,7 +315,7 @@ function createNotificationMenu(button) {
     notifications = [];
     render();
   });
-  window.setInterval(() => loadNotifications().catch(() => {}), 30000);
+  window.setInterval(() => loadNotifications().catch(() => {}), 5000);
 }
 
 const profileButtons = document.querySelectorAll('.user-avatar');
@@ -268,20 +323,56 @@ profileButtons.forEach(createProfileMenu);
 createProfileModal();
 document.querySelectorAll('[aria-label="Notificações"]').forEach(createNotificationMenu);
 
+function normalizeProfileMenuLinks() {
+  document.querySelectorAll('.profile-menu').forEach((profileMenu) => {
+    const links = profileMenu.querySelector('.profile-menu-links');
+    if (!links) return;
+
+    links.querySelectorAll('a[href^="mailto:"]').forEach((link) => link.remove());
+
+    const settingsHref = window.AACD?.usuario?.perfil === 'instituicao'
+      ? 'Tela_Configuracoes_Parceira.html'
+      : 'Tela_Configuracoes.html';
+
+    let profileAction = links.querySelector('[data-profile-action="open"]');
+
+    if (!profileAction) {
+      const legacyProfileLink = [...links.querySelectorAll('a')].find((link) =>
+        /Meu perfil|person/i.test(link.textContent || link.innerHTML)
+      );
+
+      if (legacyProfileLink) {
+        profileAction = document.createElement('button');
+        profileAction.className = 'profile-menu-action';
+        profileAction.type = 'button';
+        profileAction.setAttribute('role', 'menuitem');
+        profileAction.dataset.profileAction = 'open';
+        profileAction.innerHTML = legacyProfileLink.innerHTML;
+        legacyProfileLink.replaceWith(profileAction);
+      }
+    }
+
+    let settingsLink = [...links.querySelectorAll('a')].find((link) =>
+      /Configurações/i.test(link.textContent || '')
+    );
+
+    if (!settingsLink) {
+      settingsLink = document.createElement('a');
+      settingsLink.setAttribute('role', 'menuitem');
+      links.appendChild(settingsLink);
+    }
+
+    settingsLink.href = settingsHref;
+    settingsLink.innerHTML = '<i class="bi bi-gear" aria-hidden="true"></i>Configurações';
+  });
+}
+
+normalizeProfileMenuLinks();
+
 document.querySelectorAll('.profile-menu').forEach((profileMenu) => {
   const profileMenuButton = profileMenu.querySelector('.user-avatar');
   const menu = profileMenu.querySelector('.profile-dropdown');
   const logout = profileMenu.querySelector('.profile-logout');
-  const legacyProfileLink = profileMenu.querySelector('.profile-menu-links a[href="Tela_Configuracoes.html"]');
-  if (legacyProfileLink) {
-    const profileAction = document.createElement('button');
-    profileAction.className = 'profile-menu-action';
-    profileAction.type = 'button';
-    profileAction.setAttribute('role', 'menuitem');
-    profileAction.dataset.profileAction = 'open';
-    profileAction.innerHTML = legacyProfileLink.innerHTML;
-    legacyProfileLink.replaceWith(profileAction);
-  }
   const profileAction = profileMenu.querySelector('[data-profile-action="open"]');
   if (!profileMenuButton || !menu) return;
 
@@ -322,7 +413,7 @@ document.querySelectorAll('.profile-menu').forEach((profileMenu) => {
     const profileModal = document.querySelector('#profileDetailsModal');
     profileModal.classList.add('is-open');
     profileModal.setAttribute('aria-hidden', 'false');
-    profileModal.querySelector('input')?.focus();
+    profileModal.querySelector('.profile-modal-close')?.focus();
   });
 });
 
@@ -342,8 +433,15 @@ async function preencherPerfil() {
   let perfil = { ...window.AACD.usuario };
   try { perfil = { ...perfil, ...(await window.AACD.api('/auth/me')) }; } catch { /* usa a sessão */ }
 
-  const nome = perfil.nome || perfil.nome_completo || perfil.email;
+  const nome = perfil.nome || perfil.nome_completo || perfil.responsavel || perfil.email;
   const cargo = perfil.perfil === 'aacd' ? 'Equipe AACD' : 'Instituição parceira';
+  let instituicao = perfil.perfil === 'aacd' ? 'AACD Central' : 'Instituição parceira';
+  if (perfil.perfil === 'instituicao' && perfil.instituicao_id) {
+    try {
+      const dados = await window.AACD.api(`/instituicoes/${perfil.instituicao_id}`);
+      instituicao = dados.nome || instituicao;
+    } catch { /* mantém o rótulo seguro */ }
+  }
   const iniciais = String(nome).replace(/@.*/, '').split(/[\s._-]+/).filter(Boolean)
     .slice(0, 2).map((p) => p[0].toUpperCase()).join('') || '?';
 
@@ -355,11 +453,14 @@ async function preencherPerfil() {
     if (!el.querySelector('i')) el.textContent = iniciais;
   });
 
-  const campos = profileModal?.querySelectorAll('.profile-fields input') || [];
-  const valores = [nome, perfil.email, perfil.telefone || '', cargo];
-  campos.forEach((input, i) => { input.value = valores[i] ?? ''; input.readOnly = true; });
-  const save = profileModal?.querySelector('[data-profile-action="save"]');
-  if (save) save.hidden = true;
+  const nomeField = profileModal?.querySelector('#profileNameField');
+  const emailField = profileModal?.querySelector('#profileEmailField');
+  const roleField = profileModal?.querySelector('#profileRoleField');
+  const institutionField = profileModal?.querySelector('#profileInstitutionField');
+  if (nomeField) nomeField.value = nome;
+  if (emailField) emailField.value = perfil.email || '';
+  if (roleField) roleField.value = cargo;
+  if (institutionField) institutionField.value = instituicao;
 }
 preencherPerfil();
 

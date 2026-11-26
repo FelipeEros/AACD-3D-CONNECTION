@@ -219,6 +219,78 @@ document.addEventListener('DOMContentLoaded', async () => {
         }
       }
 
+      async function refreshConversationList() {
+        try {
+          const result = await api('/mensagens/conversas', {
+            query: { limit: 100 }
+          });
+
+          let changed = false;
+
+          rows(result)
+            .filter(chat => !['pendente', 'rejeitada', 'recusada', 'inativa', 'desativada'].includes(chat.status))
+            .forEach(chat => {
+              if (!chats.has(chat.id)) {
+                chats.set(chat.id, { ...chat, messages: [] });
+                changed = true;
+              }
+            });
+
+          if (changed) {
+            renderList();
+
+            if (!activeId) {
+              selectChat(chats.keys().next().value);
+            }
+          }
+        } catch (error) {
+          if (error.status === 429) {
+            blockedUntil = Date.now() + 60000;
+          }
+        }
+      }
+
+      async function refreshConversationPreviews() {
+        if (sending || Date.now() < blockedUntil) return;
+
+        const institutionIds = [...chats.keys()];
+
+        await Promise.all(institutionIds.map(async (id) => {
+          try {
+            const result = await api('/mensagens', {
+              query: {
+                instituicao_id: id,
+                limit: 100
+              }
+            });
+
+            const chat = chats.get(id);
+            const messages = rows(result).slice().reverse();
+
+            if (!chat || loading) return;
+
+            const oldFiles = new Map(
+              chat.messages.map(message => [message.id, message.arquivos || []])
+            );
+
+            chat.messages = messages.map(message => ({
+              ...message,
+              arquivos: oldFiles.get(message.id) || []
+            }));
+
+            if (id === activeId) {
+              renderChat();
+            } else {
+              renderList();
+            }
+          } catch (error) {
+            if (error.status === 429) {
+              blockedUntil = Date.now() + 60000;
+            }
+          }
+        }));
+      }
+
       if (generation !== version || sending) return;
 
       chat.messages = messages;
@@ -414,7 +486,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     });
 
     rows(result)
-      .filter(chat => chat.status === 'aprovada')
+      .filter(chat => !['pendente', 'rejeitada', 'recusada', 'inativa', 'desativada'].includes(chat.status))
       .forEach(chat => {
         chats.set(chat.id, {
           ...chat,
@@ -436,6 +508,8 @@ document.addEventListener('DOMContentLoaded', async () => {
   setInterval(() => {
     if (!document.hidden && !loading) {
       refresh();
+      refreshConversationList();
+      refreshConversationPreviews();
     }
   }, 5000);
 });
