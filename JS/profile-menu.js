@@ -1,4 +1,18 @@
+function dadosIniciaisPerfil() {
+  const usuario = window.AACD?.usuario || {};
+  const email = usuario.email || '';
+  return {
+    nome: usuario.nome || usuario.nome_completo || usuario.responsavel || email || 'Carregando perfil...',
+    email,
+    cargo: usuario.perfil === 'aacd' ? 'Equipe AACD' : 'Instituição parceira',
+  };
+}
+
 function createProfileMenu(button) {
+  const email = window.AACD?.usuario?.email || '';
+  const initial = Array.from(email.trim())[0]?.toLocaleUpperCase() || '?';
+  button.textContent = initial;
+  button.setAttribute('aria-label', `Abrir menu de perfil de ${email || 'usuário'}`);
   if (button.closest('.profile-menu')) return;
 
   const wrapper = document.createElement('div');
@@ -6,6 +20,7 @@ function createProfileMenu(button) {
   button.parentNode.insertBefore(wrapper, button);
   wrapper.appendChild(button);
 
+  const perfilInicial = dadosIniciaisPerfil();
   const settingsHref = window.AACD?.usuario?.perfil === 'instituicao'
     ? 'Tela_Configuracoes_Parceira.html'
     : 'Tela_Configuracoes.html';
@@ -16,11 +31,11 @@ function createProfileMenu(button) {
   menu.setAttribute('role', 'menu');
   menu.innerHTML = `
     <div class="profile-summary">
-      <span class="profile-summary-avatar">JS</span>
+      <span class="profile-summary-avatar"><i class="bi bi-person" aria-hidden="true"></i></span>
       <div>
-        <strong>João da Silva</strong>
-        <small>Administrador AACD</small>
-        <small>administrador@aacd.org</small>
+        <strong>${window.AACD?.escapeHtml(perfilInicial.nome) || 'Carregando perfil...'}</strong>
+        <small>${window.AACD?.escapeHtml(perfilInicial.cargo) || ''}</small>
+        <small>${window.AACD?.escapeHtml(perfilInicial.email) || ''}</small>
       </div>
     </div>
     <div class="profile-menu-links">
@@ -54,14 +69,14 @@ function createProfileModal() {
       </header>
       <div class="profile-modal-body">
         <div class="profile-modal-identity">
-          <span class="profile-modal-avatar">JS</span>
-          <div><strong>João da Silva</strong><span>Administrador AACD</span></div>
+          <span class="profile-modal-avatar"><i class="bi bi-person" aria-hidden="true"></i></span>
+          <div><strong>Carregando perfil...</strong><span></span></div>
         </div>
         <div class="profile-fields">
-          <label><span>Nome de acesso</span><input id="profileNameField" type="text" value="João da Silva" readonly /></label>
-          <label><span>E-mail</span><input id="profileEmailField" type="email" value="administrador@aacd.org" readonly /></label>
-          <label><span>Tipo de conta</span><input id="profileRoleField" type="text" value="Equipe AACD" readonly /></label>
-          <label><span>Instituição</span><input id="profileInstitutionField" type="text" value="AACD Central" readonly /></label>
+          <label><span>Nome de acesso</span><input id="profileNameField" type="text" readonly /></label>
+          <label><span>E-mail</span><input id="profileEmailField" type="email" readonly /></label>
+          <label><span>Tipo de conta</span><input id="profileRoleField" type="text" readonly /></label>
+          <label><span>Instituição</span><input id="profileInstitutionField" type="text" readonly /></label>
         </div>
       </div>
       <footer class="profile-modal-footer">
@@ -435,24 +450,14 @@ async function preencherPerfil() {
 
   const nome = perfil.nome || perfil.nome_completo || perfil.responsavel || perfil.email;
   const cargo = perfil.perfil === 'aacd' ? 'Equipe AACD' : 'Instituição parceira';
-  let instituicao = perfil.perfil === 'aacd' ? 'AACD Central' : 'Instituição parceira';
-  if (perfil.perfil === 'instituicao' && perfil.instituicao_id) {
-    try {
-      const dados = await window.AACD.api(`/instituicoes/${perfil.instituicao_id}`);
-      instituicao = dados.nome || instituicao;
-    } catch { /* mantém o rótulo seguro */ }
-  }
   const iniciais = String(nome).replace(/@.*/, '').split(/[\s._-]+/).filter(Boolean)
     .slice(0, 2).map((p) => p[0].toUpperCase()).join('') || '?';
+  let instituicao = perfil.perfil === 'aacd' ? 'AACD Central' : 'Instituição parceira';
 
   document.querySelectorAll('.profile-summary strong, .profile-modal-identity strong').forEach((el) => { el.textContent = nome; });
   document.querySelectorAll('.profile-summary small:nth-of-type(1), .profile-modal-identity span').forEach((el) => { el.textContent = cargo; });
   document.querySelectorAll('.profile-summary small:nth-of-type(2)').forEach((el) => { el.textContent = perfil.email; });
   document.querySelectorAll('.profile-summary-avatar, .profile-modal-avatar').forEach((el) => { el.textContent = iniciais; });
-  document.querySelectorAll('button.user-avatar').forEach((el) => {
-    if (!el.querySelector('i')) el.textContent = iniciais;
-  });
-
   const nomeField = profileModal?.querySelector('#profileNameField');
   const emailField = profileModal?.querySelector('#profileEmailField');
   const roleField = profileModal?.querySelector('#profileRoleField');
@@ -460,6 +465,14 @@ async function preencherPerfil() {
   if (nomeField) nomeField.value = nome;
   if (emailField) emailField.value = perfil.email || '';
   if (roleField) roleField.value = cargo;
+
+  if (perfil.perfil === 'instituicao' && perfil.instituicao_id) {
+    try {
+      const dados = await window.AACD.api(`/instituicoes/${perfil.instituicao_id}`);
+      instituicao = dados.nome || instituicao;
+    } catch { /* mantém o rótulo seguro */ }
+  }
+
   if (institutionField) institutionField.value = instituicao;
 }
 preencherPerfil();

@@ -1,0 +1,28 @@
+.status.available {
+  color: #176b3a;
+  border-color: #b6dfc5;
+}
+
+.status.available i {
+  background: #1cb866;
+}
+
+.status.busy {
+  color: #805010;
+  border-color: #f0d39a;
+  background: #fffaf0;
+}
+
+.status.busy i {
+  background: #ed961d;
+}
+
+.status.unavailable {
+  color: #a51d27;
+  border-color: #efb8bd;
+  background: #fff5f5;
+}
+
+.status.unavailable i {
+  background: #c90012;
+}

@@ -104,26 +104,11 @@ clearFilters.addEventListener('click', () => {
   filterPrinters();
 });
 
-const printModal = document.querySelector('#printModal');
-const printForm = document.querySelector('#printForm');
-const printMaterial = document.querySelector('#printMaterial');
-const printFormFeedback = document.querySelector('#printFormFeedback');
-let selectedPrinter = null;
-
-function closePrintModal() {
-  printModal.classList.remove('is-open');
-  printModal.setAttribute('aria-hidden', 'true');
-  printForm.reset();
-  printFormFeedback.textContent = '';
-  printFormFeedback.className = 'print-form-feedback';
-  printForm.querySelector('button[type="submit"]').disabled = false;
-  selectedPrinter = null;
-}
-
 function printerStatus(printer) {
   if (printer.status === 'ocupada') return { kind: 'busy', label: 'EM USO' };
-  if (printer.status === 'indisponivel') return { kind: 'busy', label: 'INDISPONÍVEL' };
-  return { kind: 'available', label: 'DISPONÍVEL' };
+  if (printer.status === 'indisponivel') return { kind: 'unavailable', label: 'INDISPONÍVEL' };
+  if (printer.status === 'disponivel') return { kind: 'available', label: 'DISPONÍVEL' };
+  return { kind: 'unavailable', label: 'STATUS NÃO INFORMADO' };
 }
 
 function printerCard(printer) {
@@ -132,12 +117,10 @@ function printerCard(printer) {
   const technology = printer.tecnologia || printer.modelo || 'Não informada';
   const volume = printer.volume || printer.volume_construcao || printer.observacoes || 'Não informado';
   const materials = printer.compatibleMaterials || [];
-  const available = printer.status === 'disponivel';
-
   return `
     <article class="printer-card" data-institution="${AACD.escapeHtml(slug(printer.institutionName))}" data-technology="${AACD.escapeHtml(slug(technology))}" data-materials="${AACD.escapeHtml(materials.map((material) => slug(material.nome)).join(' '))}" data-name="${AACD.escapeHtml(String(printer.nome || '').toLowerCase())}">
       <div class="printer-image has-fallback">
-        <span class="status ${status.kind === 'available' ? 'available' : 'busy'}"><i></i>${AACD.escapeHtml(status.label)}</span>
+        <span class="status ${status.kind}"><i></i>${AACD.escapeHtml(status.label)}</span>
       </div>
       <div class="printer-body">
         <h2>${AACD.escapeHtml(printer.nome)}</h2>
@@ -151,77 +134,9 @@ function printerCard(printer) {
         <div class="material-list">${materials.length
           ? materials.map((material) => `<span>${AACD.escapeHtml(material.nome)}</span>`).join('')
           : '<span>Não informado</span>'}</div>
-        ${available
-          ? `<button class="printer-action" type="button" data-print-id="${AACD.escapeHtml(printer.id)}">Iniciar Impressão</button>`
-          : `<button class="printer-action waiting" type="button" disabled>${printer.status === 'ocupada' ? 'Fila de Espera' : 'Indisponível'}</button>`}
       </div>
     </article>`;
 }
-
-grid.addEventListener('click', (event) => {
-  const button = event.target.closest('[data-print-id]');
-  if (!button) return;
-  selectedPrinter = printers.find((printer) => printer.id === button.dataset.printId);
-  if (!selectedPrinter) return;
-
-  document.querySelector('#selectedPrinterName').textContent = selectedPrinter.nome;
-  document.querySelector('#selectedPrinterInstitution').textContent = selectedPrinter.institutionName || 'Instituição';
-  printMaterial.innerHTML = selectedPrinter.compatibleMaterials.length
-    ? selectedPrinter.compatibleMaterials.map((material) =>
-      `<option value="${AACD.escapeHtml(material.id)}">${AACD.escapeHtml(material.nome)}</option>`).join('')
-    : '<option value="">Nenhum material compatível</option>';
-  printModal.classList.add('is-open');
-  printModal.setAttribute('aria-hidden', 'false');
-  document.querySelector('#printFile').focus();
-});
-
-printModal.querySelectorAll('[data-print-modal-close]').forEach((button) => button.addEventListener('click', closePrintModal));
-
-printForm.addEventListener('submit', async (event) => {
-  event.preventDefault();
-  if (!printForm.checkValidity()) {
-    printForm.reportValidity();
-    return;
-  }
-  if (!selectedPrinter?.compatibleMaterials.length) {
-    printFormFeedback.textContent = 'Esta impressora não possui materiais compatíveis cadastrados.';
-    printFormFeedback.className = 'print-form-feedback visible';
-    return;
-  }
-
-  const submitButton = printForm.querySelector('button[type="submit"]');
-  submitButton.disabled = true;
-  const quantity = Number(new FormData(printForm).get('quantity'));
-  const materialId = printMaterial.value;
-  const fileName = document.querySelector('#printFile').files[0]?.name;
-  const notes = printForm.elements.notes.value.trim();
-  const observacoes = [
-    fileName ? `Arquivo: ${fileName}` : '',
-    notes,
-  ].filter(Boolean).join(' | ');
-
-  try {
-    await AACD.api('/solicitacoes', {
-      method: 'POST',
-      body: {
-        instituicao_id: selectedPrinter.instituicao_id,
-        impressora_id: selectedPrinter.id,
-        observacoes: observacoes || undefined,
-        itens: [{ material_id: materialId, quantidade }],
-      },
-    });
-    printFormFeedback.textContent = 'Solicitação criada e enviada para a instituição.';
-    printFormFeedback.className = 'print-form-feedback visible success';
-  } catch (err) {
-    printFormFeedback.textContent = AACD.errorMessage(err);
-    printFormFeedback.className = 'print-form-feedback visible';
-    submitButton.disabled = false;
-  }
-});
-
-document.addEventListener('keydown', (event) => {
-  if (event.key === 'Escape' && printModal.classList.contains('is-open')) closePrintModal();
-});
 
 async function listAll(path) {
   const items = [];
