@@ -246,7 +246,19 @@ function createNotificationMenu(button) {
         date: item.criado_em || item.created_at,
       });
     });
-    (solicitacoes.data || []).filter((item) => ['pendente', 'aceita', 'em_producao'].includes(item.status)).forEach((item) => {
+    (solicitacoes.data || []).filter((item) => ['pendente', 'aceita', 'em_producao', 'concluida'].includes(item.status)).forEach((item) => {
+      if (item.status === 'concluida') {
+        novas.push({
+          id: `pedido:${item.id}:concluida`,
+          type: 'printer',
+          title: 'Pedido concluído',
+          text: `A solicitação ${window.AACD.fmt.idCurto(item.id)} foi concluída pela instituição.`,
+          href: 'Tela_Pedidos.html',
+          icon: 'bi-check-circle',
+          date: item.concluido_em || item.updated_at || item.atualizado_em || null,
+        });
+        return;
+      }
       novas.push({
         id: `pedido:${item.id}:${item.status}`,
         type: item.status === 'em_producao' ? 'printer' : 'critical',

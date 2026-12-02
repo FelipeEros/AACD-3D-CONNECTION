@@ -47,6 +47,8 @@
               <label class="field"><span>CNPJ</span><input id="institutionCnpj" data-mask="cnpj" type="text" inputmode="numeric" autocomplete="off" maxlength="18" placeholder="00.000.000/0000-00" required /></label>
               <label class="field"><span>E-mail institucional</span><input id="institutionEmail" type="email" required /></label>
               <label class="field"><span>Telefone</span><input id="institutionPhone" data-mask="telefone" type="tel" inputmode="tel" autocomplete="tel" maxlength="15" placeholder="(00) 00000-0000" required /></label>
+              <label class="field"><span>Cidade</span><input id="institutionCity" type="text" maxlength="100" autocomplete="address-level2" /></label>
+              <label class="field"><span>Estado (UF)</span><input id="institutionState" type="text" maxlength="2" minlength="2" autocomplete="address-level1" placeholder="SP" /></label>
               <label class="field field-full"><span>Endereço</span><input id="institutionAddress" type="text" /></label>
               <label class="field field-full"><span>Descrição da instituição</span><textarea id="institutionDescription" rows="3" maxlength="1000" placeholder="Descreva a instituição"></textarea></label>
             </div>
@@ -78,7 +80,7 @@
     <script src="../JS/config.js"></script>
     <script src="../JS/form-masks.js"></script>
     <script src="../JS/api.js" data-perfil="instituicao"></script>
-    <script src="../JS/configuracoes-parceira.js"></script>
+    <script src="../JS/configuracoes-parceira.js?v=20261202-3"></script>
     <script src="../JS/profile-menu.js?v=20261126-10"></script>
     <script src="../JS/notificacoes-parceira.js?v=20261126-2"></script>
   </body>

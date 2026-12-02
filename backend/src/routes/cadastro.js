@@ -16,6 +16,11 @@ export const cadastroBody = z.object({
   email: z.string().trim().toLowerCase().email(),
   telefone: z.string().transform(onlyDigits).pipe(z.string().min(10).max(11)),
   endereco: z.string().trim().min(5).max(300),
+  cidade: z.string().trim().min(2).max(100),
+  estado: z.string().trim().toUpperCase().regex(
+    /^(AC|AL|AP|AM|BA|CE|DF|ES|GO|MA|MT|MS|MG|PA|PB|PR|PE|PI|RJ|RN|RS|RO|RR|SC|SP|SE|TO)$/,
+    'Informe uma UF válida',
+  ),
   responsavel: z.string().trim().min(2).max(150),
   senha: z.string().min(8, 'Senha deve ter pelo menos 8 caracteres').max(72),
 });
@@ -66,9 +71,21 @@ router.post('/', validate({ body: cadastroBody }), asyncHandler(async (req, res)
       email: req.body.email,
       password: req.body.senha,
       email_confirm: true,
+      user_metadata: { cidade: req.body.cidade, estado: req.body.estado },
     });
     if (criado.error) throw criado.error;
     usuario = criado.data?.user;
+  }
+
+  if (usuario?.id && admin.auth?.admin?.updateUserById) {
+    const { error } = await admin.auth.admin.updateUserById(usuario.id, {
+      user_metadata: {
+        ...(usuario.user_metadata || {}),
+        cidade: req.body.cidade,
+        estado: req.body.estado,
+      },
+    });
+    if (error) throw error;
   }
 
   res.status(201).json({

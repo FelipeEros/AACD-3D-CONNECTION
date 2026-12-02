@@ -77,14 +77,17 @@
             </div>
 
             <label for="endereco">Endereço Completo <span aria-hidden="true">*</span></label>
-            <input id="endereco" name="endereco" type="text" placeholder="Rua, Número, Bairro, Cidade - UF" />
+            <input id="endereco" name="endereco" type="text" placeholder="Rua, Número, Bairro" />
 
-            <label for="logo">Logo da Instituição (Opcional)</label>
-            <div class="upload-box">
-              <div class="upload-icon"><i class="bi bi-upload" aria-hidden="true"></i></div>
-              <p>Clique para fazer upload ou arraste a logo aqui</p>
-              <small>JPG, PNG até 10MB</small>
-              <input id="logo" name="logo" type="file" accept="image/png, image/jpeg" />
+            <div class="two-col">
+              <div>
+                <label for="cidade">Cidade <span aria-hidden="true">*</span></label>
+                <input id="cidade" name="cidade" type="text" maxlength="100" autocomplete="address-level2" />
+              </div>
+              <div>
+                <label for="estado">Estado (UF) <span aria-hidden="true">*</span></label>
+                <input id="estado" name="estado" type="text" maxlength="2" minlength="2" autocomplete="address-level1" placeholder="SP" />
+              </div>
             </div>
 
             <button class="primary-submit" type="submit">Enviar Solicitação de Cadastro <span aria-hidden="true">→</span></button>

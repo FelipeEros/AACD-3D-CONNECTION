@@ -19,6 +19,14 @@
 .modal-section h3{font:600 14px 'Space Grotesk',sans-serif;margin:0 0 7px}
 .modal-section p{color:var(--muted);font-size:11px;line-height:1.55;margin:0}
 .institution-modal .modal-footer{padding:16px 26px;border-top:1px solid #f3dede;gap:8px}
+.institution-modal .modal-delete-button{height:34px;padding:0 15px;border:1px solid #b80010;border-radius:6px;background:#b80010;color:#fff;font-size:11px;font-weight:700}
+.institution-modal .modal-delete-button:hover{background:#97000d}
+.institution-modal .modal-delete-button:disabled{cursor:not-allowed;opacity:.55}
+.institution-modal .institution-delete-button{display:inline-flex;align-items:center;justify-content:center;gap:7px;line-height:1}
+.institution-modal .institution-delete-button i{font-size:12px;line-height:1}
+.delete-warning{display:flex;align-items:flex-start;gap:12px;padding:13px;border:1px solid #f0c7c7;border-radius:6px;background:#fff7f7;color:#7a3135}
+.delete-warning i{margin-top:2px;color:#c90012;font-size:18px}
+.delete-warning p{margin:0;font-size:12px;line-height:1.55}
 .modal-secondary-button,.modal-primary-button,.modal-reject-button{height:34px;padding:0 15px;border-radius:6px;font-size:11px;font-weight:700}
 .modal-secondary-button{border:1px solid #edcfcf;background:#fff;color:#795c5c}
 .modal-primary-button{border:1px solid var(--red);background:var(--red);color:#fff}

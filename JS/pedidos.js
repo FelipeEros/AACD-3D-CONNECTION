@@ -300,6 +300,12 @@
       feedback(novoFeedback, 'As quantidades devem ser maiores que zero.', 'erro');
       return;
     }
+    const arquivo = $('#newFile').files[0];
+    if (!arquivo) {
+      feedback(novoFeedback, 'Anexe o arquivo do modelo 3D antes de criar o pedido.', 'erro');
+      $('#newFile').focus();
+      return;
+    }
 
     const body = { instituicao_id: selInst.value, impressora_id: selImp.value, itens };
     if ($('#newDeadline').value) body.prazo = $('#newDeadline').value;
@@ -310,17 +316,17 @@
     feedback(novoFeedback, 'Criando pedido...', 'info');
     try {
       const pedido = await api('/solicitacoes', { method: 'POST', body });
-      const arquivo = $('#newFile').files[0];
-      if (arquivo) {
-        feedback(novoFeedback, 'Enviando arquivo do modelo...', 'info');
-        const dados = new FormData();
-        dados.append('arquivo', arquivo);
-        dados.append('solicitacao_id', pedido.id);
-        try {
-          await api('/arquivos', { method: 'POST', form: dados });
-        } catch (err) {
-          window.alert(`O pedido foi criado, mas o arquivo não foi enviado: ${errorMessage(err)}`);
-        }
+      feedback(novoFeedback, 'Enviando arquivo do modelo...', 'info');
+      const dados = new FormData();
+      dados.append('arquivo', arquivo);
+      dados.append('solicitacao_id', pedido.id);
+      try {
+        await api('/arquivos', { method: 'POST', form: dados });
+      } catch (err) {
+        await api(`/solicitacoes/${pedido.id}/cancelar`, { method: 'POST' }).catch(() => {});
+        feedback(novoFeedback, `Pedido não criado: ${errorMessage(err)}`, 'erro');
+        submit.disabled = false;
+        return;
       }
       fecharNovo();
       carregarPedidos();

@@ -32,6 +32,8 @@ cadastroForm.addEventListener('submit', async (event) => {
     email: campo('email').value.trim(),
     senha: campo('senha').value,
     endereco: campo('endereco').value.trim(),
+    cidade: campo('cidade').value.trim(),
+    estado: campo('estado').value.trim().toUpperCase(),
     responsavel: campo('responsavel').value.trim(),
   };
 
@@ -40,6 +42,11 @@ cadastroForm.addEventListener('submit', async (event) => {
   if (faltando.length) {
     AACD.feedback(cadastroFeedback, 'Preencha todos os campos obrigatórios (*).', 'erro');
     campo(faltando[0] === 'nome' ? 'nomeInstituicao' : faltando[0]).focus();
+    return;
+  }
+  if (dados.estado.length !== 2 || !/^[A-Z]{2}$/.test(dados.estado)) {
+    AACD.feedback(cadastroFeedback, 'Informe a sigla do estado com duas letras (UF).', 'erro');
+    campo('estado').focus();
     return;
   }
   if (dados.cnpj.replace(/\D/g, '').length !== 14) {

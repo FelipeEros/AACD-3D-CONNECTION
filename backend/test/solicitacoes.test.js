@@ -10,7 +10,7 @@ const MAT_OK = '55555555-5555-4555-8555-555555555555';
 const MAT_BAD = '77777777-7777-4777-8777-777777777777';
 const ITEM_ID = '88888888-8888-4888-8888-888888888888';
 
-function sb({ printerStatus = 'disponivel', failItems = false, solInst = INST_ID, solStatus = 'em_producao', missingStatusRpc = false, missingConclusionRpc = false } = {}) {
+function sb({ printerStatus = 'disponivel', failItems = false, solInst = INST_ID, solStatus = 'em_producao', missingStatusRpc = false, missingConclusionRpc = false, missingFile = false } = {}) {
   return createFakeSupabase({
     query: (q) => {
       if (q.table === 'impressoras' && q.single) return { data: { id: PRINTER_ID, instituicao_id: INST_ID, status: printerStatus }, error: null };
@@ -21,6 +21,7 @@ function sb({ printerStatus = 'disponivel', failItems = false, solInst = INST_ID
         return failItems ? { data: null, error: { code: '23503', message: 'fk' } } : { data: { id: ITEM_ID, ...q.values }, error: null };
       }
       if (q.table === 'itens_solicitacao') return { data: [{ id: ITEM_ID, material_id: MAT_OK }], error: null };
+      if (q.table === 'arquivos') return missingFile ? { data: [], error: null } : { data: [{ id: '99999999-9999-4999-8999-999999999999' }], error: null };
       return undefined;
     },
     rpc: (name) => missingStatusRpc && name === 'atualizar_status_solicitacao'
@@ -80,6 +81,13 @@ test('instituição não altera solicitação de outra instituição', async () 
   const res = await request(buildApp(sb({ solInst: OTHER_INST_ID }))).post(`/api/solicitacoes/${SOL_ID}/status`)
     .set(auth('inst-token')).send({ status: 'aceita' });
   assert.equal(res.status, 403);
+});
+
+test('instituição não aceita pedido sem arquivo do modelo', async () => {
+  const res = await request(buildApp(sb({ solStatus: 'pendente', missingFile: true }))).post(`/api/solicitacoes/${SOL_ID}/status`)
+    .set(auth('inst-token')).send({ status: 'aceita' });
+  assert.equal(res.status, 400);
+  assert.equal(res.body.error.message, 'O pedido não pode ser aceito sem o arquivo do modelo 3D.');
 });
 
 test('aceita solicitação mesmo sem RPC de status publicada', async () => {

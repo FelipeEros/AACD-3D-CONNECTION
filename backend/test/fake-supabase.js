@@ -80,7 +80,14 @@ export function createFakeSupabase(handlers = {}) {
           : { data: {}, error: new Error('invalid') }),
         resetPasswordForEmail: (email) => { calls.push({ auth: 'reset', email }); return Promise.resolve(ok({})); },
         admin: {
-          updateUserById: (id, attrs) => { calls.push({ auth: 'updateUser', id, attrs }); return Promise.resolve(ok({})); },
+          updateUserById: (id, attrs) => {
+            calls.push({ auth: 'updateUser', id, attrs });
+            return Promise.resolve(handlers.updateUserById?.(id, attrs) ?? ok({ user: { id, ...attrs } }));
+          },
+          getUserById: (id) => {
+            calls.push({ auth: 'getUserById', id });
+            return Promise.resolve(handlers.getUserById?.(id) ?? ok({ user: { id, user_metadata: {} } }));
+          },
           signOut: (jwt) => { calls.push({ auth: 'signOut', jwt }); return Promise.resolve(ok({})); },
           createUser: (attrs) => {
             calls.push({ auth: 'createUser', attrs });

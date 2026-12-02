@@ -18,22 +18,52 @@ const listQuery = pagination.extend({
 
 router.get('/', validate({ query: listQuery }), asyncHandler(async (req, res) => {
   const { status, estado, cidade, busca, limit, offset } = req.validQuery;
-  const filters = { [COLUMNS.status]: status, [COLUMNS.estado]: estado, [COLUMNS.cidade]: cidade };
+  const filters = { [COLUMNS.status]: status };
   if (!req.user.isAacd) filters.id = req.user.instituicaoId;
-  res.json(await listRows(req.db, TABLES.instituicoes, {
-    filters, search: busca, searchColumns: [COLUMNS.nome, COLUMNS.cidade],
+  const result = await listRows(req.db, TABLES.instituicoes, {
+    filters, search: busca, searchColumns: [COLUMNS.nome],
     orderBy: COLUMNS.nome, ascending: true, limit, offset,
-  }));
+  });
+  const data = await addInstitutionLocations(req.app.locals.supabase.admin(), result.data);
+  const filtered = data.filter((item) => (!cidade || item.cidade === cidade) && (!estado || item.estado === estado));
+  res.json({ ...result, data: filtered });
 }));
 
 function assertOwnInstitution(req, id) {
   if (!req.user.isAacd && id !== req.user.instituicaoId) throw forbidden('Acesso restrito à sua instituição');
 }
 
+async function getInstitutionLocations(admin, institutionIds) {
+  const locations = new Map();
+  if (!institutionIds.length) return locations;
+  const { data: users, error } = await admin.from(TABLES.usuarios)
+    .select(`${COLUMNS.usuarioAuthId},${COLUMNS.instituicaoId}`)
+    .in(COLUMNS.instituicaoId, institutionIds);
+  if (error) throw error;
+
+  await Promise.all((users || []).map(async (user) => {
+    const institutionId = user[COLUMNS.instituicaoId];
+    if (!institutionId || locations.has(institutionId)) return;
+    const { data, error: userError } = await admin.auth.admin.getUserById(user[COLUMNS.usuarioAuthId]);
+    if (userError) throw userError;
+    const metadata = data?.user?.user_metadata || {};
+    if (metadata.cidade || metadata.estado) {
+      locations.set(institutionId, { cidade: metadata.cidade || '', estado: metadata.estado || '' });
+    }
+  }));
+  return locations;
+}
+
+async function addInstitutionLocations(admin, institutions) {
+  const locations = await getInstitutionLocations(admin, institutions.map((item) => item.id));
+  return institutions.map((item) => ({ ...item, ...(locations.get(item.id) || {}) }));
+}
+
 router.get('/:id', validate({ params: idParams }), asyncHandler(async (req, res) => {
   assertOwnInstitution(req, req.params.id);
-  const row = await getRow(req.db, TABLES.instituicoes, req.params.id);
+  let row = await getRow(req.db, TABLES.instituicoes, req.params.id);
   if (!row) throw notFound('Instituição não encontrada');
+  [row] = await addInstitutionLocations(req.app.locals.supabase.admin(), [row]);
   res.json(row);
 }));
 
@@ -51,13 +81,118 @@ const updateBody = z.object({
 
 router.patch('/:id', validate({ params: idParams, body: updateBody }), asyncHandler(async (req, res) => {
   assertOwnInstitution(req, req.params.id);
-  const changes = compact(req.body);
-  if (!Object.keys(changes).length) throw badRequest('Nenhum campo para atualizar');
+  const { cidade, estado, ...changes } = compact(req.body);
+  const savedLocation = {};
+  if (!Object.keys(changes).length && cidade === undefined && estado === undefined) {
+    throw badRequest('Nenhum campo para atualizar');
+  }
+
+  if (cidade !== undefined || estado !== undefined) {
+    const admin = req.app.locals.supabase.admin();
+    const { data: users, error: usersError } = await admin.from(TABLES.usuarios)
+      .select(COLUMNS.usuarioAuthId)
+      .eq(COLUMNS.instituicaoId, req.params.id);
+    if (usersError) throw usersError;
+    if (!users?.length) throw notFound('Usuário da instituição não encontrado');
+    for (const user of users) {
+      const { data, error: getUserError } = await admin.auth.admin.getUserById(user[COLUMNS.usuarioAuthId]);
+      if (getUserError) throw getUserError;
+      const currentMetadata = data?.user?.user_metadata || {};
+      const { error } = await admin.auth.admin.updateUserById(user[COLUMNS.usuarioAuthId], {
+        user_metadata: {
+          ...currentMetadata,
+          ...(cidade !== undefined && { cidade }),
+          ...(estado !== undefined && { estado }),
+        },
+      });
+      if (error) throw error;
+      savedLocation.cidade = cidade ?? currentMetadata.cidade ?? '';
+      savedLocation.estado = estado ?? currentMetadata.estado ?? '';
+    }
+  }
+
+  if (!Object.keys(changes).length) {
+    const row = await getRow(req.app.locals.supabase.admin(), TABLES.instituicoes, req.params.id);
+    if (!row) throw notFound('Instituição não encontrada');
+    return res.json({ ...row, ...savedLocation });
+  }
   // A autorização já foi validada acima; o cliente administrativo evita que
   // uma RLS sem política de UPDATE bloqueie a edição da própria instituição.
   const row = await updateRow(req.app.locals.supabase.admin(), TABLES.instituicoes, req.params.id, changes);
   if (!row) throw notFound('Instituição não encontrada');
-  res.json(row);
+  res.json({ ...row, ...savedLocation });
+}));
+
+async function deleteWhere(db, table, column, values) {
+  if (!values.length) return;
+  const { error } = await db.from(table).delete().in(column, values);
+  if (error) throw error;
+}
+
+router.delete('/:id', requireRole('aacd'), validate({ params: idParams }), asyncHandler(async (req, res) => {
+  const { id } = req.params;
+  const instituicao = await getRow(req.app.locals.supabase.admin(), TABLES.instituicoes, id);
+  if (!instituicao) throw notFound('Instituição não encontrada');
+
+  const admin = req.app.locals.supabase.admin();
+
+  const [{ data: mensagens }, { data: solicitacoes }, { data: impressoras }, { data: materiais }, { data: usuarios }] = await Promise.all([
+    admin.from(TABLES.mensagens).select('id').eq(COLUMNS.instituicaoId, id),
+    admin.from(TABLES.solicitacoes).select('id').eq(COLUMNS.instituicaoId, id),
+    admin.from(TABLES.impressoras).select('id').eq(COLUMNS.instituicaoId, id),
+    admin.from(TABLES.materiais).select('id').eq(COLUMNS.instituicaoId, id),
+    admin.from(TABLES.usuarios).select(COLUMNS.usuarioAuthId).eq(COLUMNS.instituicaoId, id),
+  ]);
+
+  const mensagemIds = (mensagens || []).map((row) => row.id);
+  const solicitacaoIds = (solicitacoes || []).map((row) => row.id);
+  const impressoraIds = (impressoras || []).map((row) => row.id);
+  const materialIds = (materiais || []).map((row) => row.id);
+  const usuarioIds = (usuarios || []).map((row) => row[COLUMNS.usuarioAuthId]).filter(Boolean);
+
+  let arquivos = [];
+  if (mensagemIds.length || solicitacaoIds.length) {
+    let query = admin.from(TABLES.arquivos).select(`${COLUMNS.caminhoStorage},${COLUMNS.mensagemId},${COLUMNS.solicitacaoId}`);
+    if (mensagemIds.length && solicitacaoIds.length) {
+      query = query.or(`${COLUMNS.mensagemId}.in.(${mensagemIds.join(',')}),${COLUMNS.solicitacaoId}.in.(${solicitacaoIds.join(',')})`);
+    } else if (mensagemIds.length) {
+      query = query.in(COLUMNS.mensagemId, mensagemIds);
+    } else {
+      query = query.in(COLUMNS.solicitacaoId, solicitacaoIds);
+    }
+    const { data, error } = await query;
+    if (error) throw error;
+    arquivos = data || [];
+  }
+
+  const storagePaths = arquivos.map((arquivo) => arquivo[COLUMNS.caminhoStorage]).filter(Boolean);
+  if (storagePaths.length) {
+    const { error } = await admin.storage.from('arquivos').remove(storagePaths);
+    if (error) throw error;
+  }
+
+  await deleteWhere(admin, TABLES.arquivos, COLUMNS.mensagemId, mensagemIds);
+  await deleteWhere(admin, TABLES.arquivos, COLUMNS.solicitacaoId, solicitacaoIds);
+  await deleteWhere(admin, TABLES.itensSolicitacao, COLUMNS.solicitacaoId, solicitacaoIds);
+  await deleteWhere(admin, TABLES.estoqueMovimentacoes, COLUMNS.materialId, materialIds);
+  await deleteWhere(admin, TABLES.impressoraMateriais, COLUMNS.impressoraId, impressoraIds);
+  await deleteWhere(admin, TABLES.impressoraMateriais, COLUMNS.materialId, materialIds);
+  await deleteWhere(admin, TABLES.mensagens, COLUMNS.instituicaoId, [id]);
+  await deleteWhere(admin, TABLES.solicitacoes, COLUMNS.instituicaoId, [id]);
+  await deleteWhere(admin, TABLES.impressoras, COLUMNS.instituicaoId, [id]);
+  await deleteWhere(admin, TABLES.materiais, COLUMNS.instituicaoId, [id]);
+  await deleteWhere(admin, TABLES.usuarios, COLUMNS.instituicaoId, [id]);
+
+  if (admin.auth?.admin?.deleteUser) {
+    for (const usuarioId of usuarioIds) {
+      const { error } = await admin.auth.admin.deleteUser(usuarioId);
+      if (error) throw error;
+    }
+  }
+
+  const { error } = await admin.from(TABLES.instituicoes).delete().eq('id', id);
+  if (error) throw error;
+  res.status(204).end();
 }));
 
 // ---- Decisões da AACD (RPCs) -------------------------------------------

@@ -165,6 +165,15 @@ router.post('/:id/status', requireRole('instituicao'), validate({
   body: z.object({ status: z.enum(['aceita', 'recusada', 'em_producao']) }),
 }), asyncHandler(async (req, res) => {
   const solicitacao = await loadSolicitacao(req);
+  if (req.body.status === 'aceita') {
+    const { data: arquivos, error } = await req.db
+      .from(TABLES.arquivos)
+      .select('id')
+      .eq(COLUMNS.solicitacaoId, req.params.id)
+      .limit(1);
+    if (error) throw error;
+    if (!arquivos?.length) throw badRequest('O pedido não pode ser aceito sem o arquivo do modelo 3D.');
+  }
   try {
     await callRpc(req.db, RPC.atualizarStatusSolicitacao, { id: req.params.id, status: req.body.status });
   } catch (error) {

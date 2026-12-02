@@ -50,8 +50,6 @@ export const COLUMNS = Object.freeze({
   conteudo: 'conteudo', // CONFERIR: texto da mensagem
   caminhoStorage: 'caminho_storage', // citado no guia
   criadoEm: 'criado_em', // CONFERIR: pode ser created_at
-  estado: 'estado', // CONFERIR: filtros da tela de instituições
-  cidade: 'cidade',
   nome: 'nome',
   instituicaoEmail: 'email', // CONFERIR: e-mail de contato usado para criar o acesso
 });

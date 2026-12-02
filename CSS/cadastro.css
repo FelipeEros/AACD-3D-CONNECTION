@@ -210,51 +210,6 @@ button {
   outline: none;
 }
 
-.upload-box {
-  position: relative;
-  min-height: 110px;
-  padding: 18px 12px 14px;
-  border: 1px dashed #d3c7c7;
-  border-radius: 6px;
-  background: #f9f7f7;
-  text-align: center;
-  color: var(--muted);
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-}
-
-.upload-box input {
-  position: absolute;
-  inset: 0;
-  opacity: 0;
-  cursor: pointer;
-}
-
-.upload-icon {
-  width: 42px;
-  height: 42px;
-  border-radius: 50%;
-  background: #f5ecec;
-  color: var(--red);
-  display: grid;
-  place-items: center;
-  font-size: 22px;
-}
-
-.upload-box p {
-  margin: 0;
-  color: var(--ink);
-  font-size: 12px;
-  line-height: 1.4;
-}
-
-.upload-box small {
-  color: var(--muted);
-  font-size: 11px;
-}
 
 .primary-submit {
   width: 100%;

@@ -62,6 +62,8 @@ As checagens da API são uma camada extra. Quem garante o isolamento entre insti
 ## Fluxos
 
 **Cadastro → acesso.** `POST /api/cadastro` cria a instituição como pendente e sem senha.
+O cadastro também coleta cidade e UF separadamente e salva esses dados nos metadados do usuário
+de autenticação vinculado à instituição; a instituição pode corrigir esses dados em Configurações.
 A AACD chama `POST /api/instituicoes/:id/aprovar`. A API aprova pela RPC, envia um convite por
 e-mail (Supabase Auth) e vincula a conta com `vincular_usuario_instituicao`. Se o convite falhar,
 a aprovação continua valendo e o convite pode ser refeito em `POST /api/instituicoes/:id/vincular-usuario`.

@@ -10,6 +10,11 @@ const clearFilters = document.querySelector('#clearFilters');
 const detailsModal = document.querySelector('#institutionDetailsModal');
 const reviewModal = document.querySelector('#requestReviewModal');
 const reviewFeedback = document.querySelector('#reviewFeedback');
+const deleteModal = document.querySelector('#institutionDeleteModal');
+const deleteName = document.querySelector('#deleteInstitutionName');
+const deleteFeedback = document.querySelector('#deleteInstitutionFeedback');
+const openDeleteButton = document.querySelector('#openInstitutionDelete');
+const confirmDeleteButton = document.querySelector('#confirmInstitutionDelete');
 
 let institutions = [];
 let printerCounts = {};
@@ -175,7 +180,39 @@ function fillDetails(institution) {
   const section = detailsModal.querySelector('.modal-section p');
   section.textContent = institution.observacoes
     || 'Esta instituição faz parte da rede AACD 3D Connect e pode compartilhar impressoras e materiais.';
+  detailsModal.dataset.institutionId = institution.id;
 }
+
+openDeleteButton.addEventListener('click', () => {
+  const institution = institutions.find((item) => item.id === detailsModal.dataset.institutionId);
+  if (!institution) return;
+  deleteName.textContent = institution.nome || 'esta instituição';
+  deleteFeedback.textContent = '';
+  deleteFeedback.className = 'review-feedback';
+  bootstrap.Modal.getInstance(detailsModal)?.hide();
+  bootstrap.Modal.getOrCreateInstance(deleteModal).show();
+});
+
+confirmDeleteButton.addEventListener('click', async () => {
+  const institution = institutions.find((item) => item.id === detailsModal.dataset.institutionId);
+  if (!institution) return;
+  confirmDeleteButton.disabled = true;
+  confirmDeleteButton.innerHTML = '<span class="spinner-border spinner-border-sm" aria-hidden="true"></span> Excluindo...';
+
+  try {
+    await AACD.api(`/instituicoes/${institution.id}`, { method: 'DELETE' });
+    institutions = institutions.filter((item) => item.id !== institution.id);
+    delete printerCounts[institution.id];
+    renderInstitutions();
+    bootstrap.Modal.getInstance(deleteModal)?.hide();
+  } catch (err) {
+    deleteFeedback.textContent = AACD.errorMessage(err);
+    deleteFeedback.className = 'review-feedback visible rejected';
+  } finally {
+    confirmDeleteButton.disabled = false;
+    confirmDeleteButton.innerHTML = '<i class="bi bi-trash3" aria-hidden="true"></i> Excluir permanentemente';
+  }
+});
 
 function fillReview(institution) {
   const location = locationData(institution);

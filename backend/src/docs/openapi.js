@@ -41,12 +41,13 @@ export const openapi = {
     '/auth/logout': { post: op('Autenticação', 'Encerra a sessão') },
 
     '/cadastro': { post: op('Instituições', 'Cadastro público de instituição (fica pendente)', {
-      security: [], requestBody: json({ nome: s, cnpj: s, email: s, telefone: s, endereco: s }, ['nome', 'cnpj', 'email', 'telefone', 'endereco']),
+      security: [], requestBody: json({ nome: s, cnpj: s, email: s, telefone: s, endereco: s, cidade: s, estado: s }, ['nome', 'cnpj', 'email', 'telefone', 'endereco', 'cidade', 'estado']),
     }) },
     '/instituicoes': { get: op('Instituições', 'Lista instituições', { parameters: [...page, q('status'), q('estado'), q('cidade'), q('busca')] }) },
     '/instituicoes/{id}': {
       get: op('Instituições', 'Detalhe', { parameters: [id] }),
       patch: op('Instituições', 'Atualiza dados (Configurações)', { parameters: [id], requestBody: json({ nome: s, cnpj: s, email: s, telefone: s, cidade: s, estado: s, responsavel: s }) }),
+      delete: op('Instituições', 'Exclui permanentemente a instituição e todos os dados relacionados', { parameters: [id] }),
     },
     '/instituicoes/{id}/aprovar': { post: op('Instituições', 'AACD aprova e envia convite de acesso', { parameters: [id] }) },
     '/instituicoes/{id}/rejeitar': { post: op('Instituições', 'AACD rejeita o cadastro', { parameters: [id] }) },

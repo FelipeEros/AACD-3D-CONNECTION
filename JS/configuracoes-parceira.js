@@ -7,6 +7,8 @@
     cnpj: document.querySelector('#institutionCnpj'),
     email: document.querySelector('#institutionEmail'),
     telefone: document.querySelector('#institutionPhone'),
+    cidade: document.querySelector('#institutionCity'),
+    estado: document.querySelector('#institutionState'),
     endereco: document.querySelector('#institutionAddress'),
     descricao: document.querySelector('#institutionDescription'),
   };
@@ -40,6 +42,16 @@
     feedback.className = `settings-feedback visible${error ? ' error' : ''}`;
   }
 
+  function inferirLocalizacao(endereco) {
+    const texto = String(endereco || '').trim();
+    const match = texto.match(/(?:-\s*|,\s*)([^,\-]+)\s*-\s*([A-Za-z]{2})$/);
+    if (match) return { cidade: match[1].trim(), estado: match[2].trim().toUpperCase() };
+    if (texto && !/\d|,/.test(texto) && !/^(rua|avenida|av\.|rodovia|estrada|travessa|alameda)\b/i.test(texto)) {
+      return { cidade: texto };
+    }
+    return {};
+  }
+
   function loadNotifications() {
     const saved = JSON.parse(localStorage.getItem(notificationKey) || '{}');
     document.querySelectorAll('[data-notification]').forEach((input) => {
@@ -63,6 +75,9 @@
       if (input) input.value = institution[key] || '';
     });
     fields.endereco.value = localStorage.getItem(addressKey) || institution.endereco || '';
+    const localizacaoInferida = inferirLocalizacao(fields.endereco.value);
+    if (fields.cidade) fields.cidade.value = institution.cidade || localizacaoInferida.cidade || '';
+    if (fields.estado) fields.estado.value = institution.estado || localizacaoInferida.estado || '';
     fields.descricao.value = localStorage.getItem(descriptionKey) || institution.descricao || '';
     fields.cnpj.value = formatCnpj(fields.cnpj.value);
     fields.telefone.value = formatPhone(fields.telefone.value);
@@ -82,6 +97,15 @@
 
   bindMask(fields.cnpj, formatCnpj);
   bindMask(fields.telefone, formatPhone);
+  fields.endereco.addEventListener('input', () => {
+    const localizacao = inferirLocalizacao(fields.endereco.value);
+    if (fields.cidade && !fields.cidade.value.trim() && localizacao.cidade) {
+      fields.cidade.value = localizacao.cidade;
+    }
+    if (fields.estado && !fields.estado.value.trim() && localizacao.estado) {
+      fields.estado.value = localizacao.estado;
+    }
+  });
 
   document.querySelector('#settingsForm').addEventListener('submit', async (event) => {
     event.preventDefault();
@@ -98,6 +122,14 @@
       emptyField[1].focus();
       return;
     }
+    const localizacaoInferida = inferirLocalizacao(fields.endereco.value);
+    const cidade = fields.cidade?.value.trim() || localizacaoInferida.cidade || '';
+    const estado = fields.estado?.value.trim().toUpperCase() || localizacaoInferida.estado || '';
+    if (fields.estado?.value.trim() && !/^(AC|AL|AP|AM|BA|CE|DF|ES|GO|MA|MT|MS|MG|PA|PB|PR|PE|PI|RJ|RN|RS|RO|RR|SC|SP|SE|TO)$/.test(estado)) {
+      showFeedback('Informe uma sigla de estado (UF) válida.', true);
+      fields.estado.focus();
+      return;
+    }
     button.disabled = true;
     try {
       const updated = await api(`/instituicoes/${institutionId}`, {
@@ -107,11 +139,15 @@
           cnpj: onlyDigits(fields.cnpj.value),
           email: fields.email.value,
           telefone: onlyDigits(fields.telefone.value),
+          ...(cidade && { cidade }),
+          ...(estado && { estado }),
         },
       });
       fields.nome.value = updated.nome || fields.nome.value;
       fields.email.value = updated.email || fields.email.value;
       fields.telefone.value = updated.telefone || fields.telefone.value;
+      if (fields.cidade) fields.cidade.value = updated.cidade || cidade;
+      if (fields.estado) fields.estado.value = updated.estado || estado;
       localStorage.setItem(addressKey, fields.endereco.value);
       localStorage.setItem(descriptionKey, fields.descricao.value);
       showFeedback('Alterações da instituição salvas com sucesso.');
