@@ -6,11 +6,13 @@ import { createFakeSupabase, auth, INST_ID, OTHER_INST_ID } from './fake-supabas
 
 const PRINTER_ID = '44444444-4444-4444-8444-444444444444';
 const MAT_ID = '55555555-5555-4555-8555-555555555555';
-const body = { nome: 'Prusa 01', fabricante: 'Prusa', modelo: 'MK4', numero_serie: 'SN1', tecnologia: 'FDM' };
+const body = { nome: 'Prusa 01', fabricante: 'Prusa', modelo: 'MK4', numero_serie: 'SN1', volume: '220 x 220 x 250 mm', tecnologia: 'FDM' };
 
 const withPrinter = (instituicaoId = INST_ID) => createFakeSupabase({
   query: (q) => {
-    if (q.table === 'impressoras' && q.op === 'select' && q.single) return { data: { id: PRINTER_ID, instituicao_id: instituicaoId }, error: null };
+    if (q.table === 'impressoras' && q.op === 'select' && q.single) {
+      return { data: { id: PRINTER_ID, instituicao_id: instituicaoId, especificacoes: { fabricante: 'Prusa', numero_serie: 'SN1' } }, error: null };
+    }
     if (q.op === 'insert') return { data: { id: PRINTER_ID, ...q.values }, error: null };
     return undefined;
   },
@@ -24,7 +26,25 @@ test('instituição cadastra impressora na própria instituição com materiais'
   const inserts = sb.calls.filter((c) => c.op === 'insert');
   assert.equal(inserts[0].values.instituicao_id, INST_ID);
   assert.equal(inserts[0].values.status, undefined);
+  assert.deepEqual(inserts[0].values.especificacoes, {
+    fabricante: 'Prusa',
+    numero_serie: 'SN1',
+    volume: '220 x 220 x 250 mm',
+  });
   assert.deepEqual(inserts[1].values, { impressora_id: PRINTER_ID, material_id: MAT_ID });
+});
+
+test('instituição atualiza o volume sem apagar outras especificações', async () => {
+  const sb = withPrinter();
+  const res = await request(buildApp(sb)).patch(`/api/impressoras/${PRINTER_ID}`).set(auth('inst-token'))
+    .send({ volume: '300 x 300 x 400 mm' });
+  assert.equal(res.status, 200);
+  const update = sb.calls.find((call) => call.table === 'impressoras' && call.op === 'update');
+  assert.deepEqual(update.values.especificacoes, {
+    fabricante: 'Prusa',
+    numero_serie: 'SN1',
+    volume: '300 x 300 x 400 mm',
+  });
 });
 
 test('instituição não cadastra impressora para outra instituição', async () => {

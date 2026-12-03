@@ -105,6 +105,7 @@ printerGrid.addEventListener('click', async (event) => {
           <div><dt>Modelo</dt><dd>${AACD.escapeHtml(printer.modelo || '—')}</dd></div>
           <div><dt>Número de série</dt><dd>${AACD.escapeHtml(details.numero_serie || '—')}</dd></div>
           <div><dt>Tecnologia</dt><dd>${AACD.escapeHtml(printer.tecnologia || '—')}</dd></div>
+          <div><dt>Volume</dt><dd>${AACD.escapeHtml(details.volume || details.volume_construcao || '—')}</dd></div>
           <div><dt>Status</dt><dd>${AACD.escapeHtml(printerStatus(printer.status))}</dd></div>
           <div><dt>Materiais</dt><dd>${AACD.escapeHtml(materials || '—')}</dd></div>
         </dl>`;
@@ -158,6 +159,7 @@ function openPrinterEdit(printer) {
   printerRegistrationForm.elements.manufacturer.value = details.fabricante || '';
   printerRegistrationForm.elements.model.value = printer.modelo || '';
   printerRegistrationForm.elements.serialNumber.value = details.numero_serie || '';
+  printerRegistrationForm.elements.volume.value = details.volume || details.volume_construcao || '';
   printerRegistrationForm.elements.technology.value = printer.tecnologia || '';
   materialSelect.required = false;
   materialSelect.value = printer.materiais?.[0]?.material?.id || printer.materiais?.[0]?.material_id || '';
@@ -210,6 +212,8 @@ printerRegistrationForm.addEventListener('submit', (event) => {
     numero_serie: formData.get('serialNumber'),
     tecnologia: formData.get('technology'),
   };
+  const volume = String(formData.get('volume') || '').trim();
+  if (volume) payload.volume = volume;
   if (editingPrinterId) {
     payload.material_ids = formData.get('material_id') ? [formData.get('material_id')] : [];
   } else {

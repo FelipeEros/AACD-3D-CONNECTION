@@ -15,6 +15,7 @@ const impressoraFields = {
   fabricante: text(),
   modelo: text(),
   numero_serie: text(100),
+  volume: text(100).optional(),
   tecnologia: z.enum(['FDM', 'SLA', 'SLS', 'Outra']),
   observacoes: z.string().trim().max(1000).optional(),
 };
@@ -73,6 +74,7 @@ router.post('/', validate({ body: createBody }), asyncHandler(async (req, res) =
     instituicao_id: requested,
     fabricante,
     numero_serie: numeroSerie,
+    volume,
     observacoes,
     ...fields
   } = req.body;
@@ -80,7 +82,7 @@ router.post('/', validate({ body: createBody }), asyncHandler(async (req, res) =
   if (!instituicaoId) throw badRequest('Informe instituicao_id');
 
   // O status inicial é definido pelo banco.
-  const especificacoes = { fabricante, numero_serie: numeroSerie, observacoes };
+  const especificacoes = { fabricante, numero_serie: numeroSerie, volume, observacoes };
   const impressora = await insertRow(req.db, TABLES.impressoras, {
     ...fields,
     especificacoes: Object.fromEntries(Object.entries(especificacoes).filter(([, value]) => value)),
@@ -121,9 +123,9 @@ router.delete('/:id', validate({ params: idParams }), asyncHandler(async (req, r
 
 router.patch('/:id', validate({ params: idParams, body: updateBody }), asyncHandler(async (req, res) => {
   const current = await loadImpressora(req);
-  const { fabricante, numero_serie: numeroSerie, observacoes, material_ids: materialIds, ...fields } = req.body;
+  const { fabricante, numero_serie: numeroSerie, volume, observacoes, material_ids: materialIds, ...fields } = req.body;
   const specChanges = Object.fromEntries(
-    Object.entries({ fabricante, numero_serie: numeroSerie, observacoes }).filter(([, value]) => value !== undefined),
+    Object.entries({ fabricante, numero_serie: numeroSerie, volume, observacoes }).filter(([, value]) => value !== undefined),
   );
   const changes = compact(fields);
   if (Object.keys(specChanges).length) {

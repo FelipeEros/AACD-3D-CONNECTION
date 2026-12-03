@@ -115,7 +115,15 @@ function printerCard(printer) {
   const institutionName = printer.institutionName || 'Instituição';
   const status = printerStatus(printer);
   const technology = printer.tecnologia || printer.modelo || 'Não informada';
-  const volume = printer.volume || printer.volume_construcao || printer.observacoes || 'Não informado';
+  const specifications = printer.especificacoes || {};
+  const manufacturer = printer.fabricante || specifications.fabricante || 'Não informado';
+  const volume = printer.volume
+    || printer.volume_construcao
+    || specifications.volume
+    || specifications.volume_construcao
+    || printer.observacoes
+    || specifications.observacoes
+    || 'Não informado';
   const materials = printer.compatibleMaterials || [];
   return `
     <article class="printer-card" data-institution="${AACD.escapeHtml(slug(printer.institutionName))}" data-technology="${AACD.escapeHtml(slug(technology))}" data-materials="${AACD.escapeHtml(materials.map((material) => slug(material.nome)).join(' '))}" data-name="${AACD.escapeHtml(String(printer.nome || '').toLowerCase())}">
@@ -127,7 +135,7 @@ function printerCard(printer) {
         <p class="institution"><i class="bi bi-building" aria-hidden="true"></i>${AACD.escapeHtml(institutionName)}</p>
         <dl>
           <div><dt>Tecnologia</dt><dd>${AACD.escapeHtml(technology)}</dd></div>
-          <div><dt>Fabricante</dt><dd>${AACD.escapeHtml(printer.fabricante || 'Não informado')}</dd></div>
+          <div><dt>Fabricante</dt><dd>${AACD.escapeHtml(manufacturer)}</dd></div>
           <div><dt>Volume</dt><dd>${AACD.escapeHtml(volume)}</dd></div>
         </dl>
         <p class="materials-label">Materiais Compatíveis</p>

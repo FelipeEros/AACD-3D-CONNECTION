@@ -57,7 +57,7 @@ export const openapi = {
     '/impressoras': {
       get: op('Impressoras', 'Lista impressoras', { parameters: [...page, q('status'), q('tecnologia'), q('instituicao_id'), q('busca')] }),
       post: op('Impressoras', 'Cadastra impressora', { requestBody: json({
-        nome: s, fabricante: s, modelo: s, numero_serie: s, tecnologia: { type: 'string', enum: ['FDM', 'SLA', 'SLS', 'Outra'] },
+        nome: s, fabricante: s, modelo: s, numero_serie: s, volume: s, tecnologia: { type: 'string', enum: ['FDM', 'SLA', 'SLS', 'Outra'] },
         observacoes: s, instituicao_id: uuid, material_ids: { type: 'array', items: uuid },
       }, ['nome', 'fabricante', 'modelo', 'numero_serie', 'tecnologia']) }),
     },
