@@ -59,7 +59,7 @@ export const compact = (obj) => Object.fromEntries(Object.entries(obj).filter(([
 export async function countRows(db, source, filters = {}) {
   let q = db.from(source).select('*', { count: 'exact', head: true });
   for (const [col, value] of Object.entries(filters)) {
-    if (value !== undefined && value !== null) q = q.eq(col, value);
+    if (value !== undefined && value !== null) q = Array.isArray(value) ? q.in(col, value) : q.eq(col, value);
   }
   const { count, error } = await q;
   if (error) throw error;

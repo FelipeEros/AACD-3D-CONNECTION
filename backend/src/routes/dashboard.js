@@ -4,6 +4,7 @@ import { countRows, listRows } from '../lib/query.js';
 import { TABLES, VIEWS, COLUMNS, STATUS_SOLICITACAO, STATUS_IMPRESSORA } from '../config/schema.js';
 
 const router = Router();
+const ACTIVE_INSTITUTION_STATUSES = ['ativa', 'ativo', 'aprovada', 'aprovado', 'active', 'approved'];
 
 // Resumo para Tela_Dashboard (AACD: rede toda) e Tela_Dashboard_Parceira.
 router.get('/', asyncHandler(async (req, res) => {
@@ -18,7 +19,9 @@ router.get('/', asyncHandler(async (req, res) => {
     countRows(req.db, TABLES.materiais, inst),
     countRows(req.db, VIEWS.alertasEstoque, inst),
     listRows(req.db, TABLES.solicitacoes, { filters: inst, limit: 5 }),
-    req.user.isAacd ? countRows(req.db, TABLES.instituicoes) : null,
+    req.user.isAacd
+      ? countRows(req.db, TABLES.instituicoes, { [COLUMNS.status]: ACTIVE_INSTITUTION_STATUSES })
+      : null,
   ]);
 
   const total = (obj) => Object.values(obj).reduce((a, b) => a + b, 0);

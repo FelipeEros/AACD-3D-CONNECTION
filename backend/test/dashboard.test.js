@@ -5,7 +5,13 @@ import { buildApp } from './helpers.js';
 import { createFakeSupabase, auth, INST_ID } from './fake-supabase.js';
 
 const fake = () => createFakeSupabase({
-  query: (q) => (q.selectOpts?.head ? { data: null, error: null, count: q.filters.some((f) => f[2] === 'pendente') ? 3 : 1 } : undefined),
+  query: (q) => (q.selectOpts?.head ? {
+    data: null,
+    error: null,
+    count: q.table === 'instituicoes'
+      ? (q.filters.some((f) => f[0] === 'in' && f[1] === 'status' && f[2].includes('aprovada')) ? 1 : 7)
+      : (q.filters.some((f) => f[2] === 'pendente') ? 3 : 1),
+  } : undefined),
 });
 
 test('dashboard da AACD inclui instituições e totais por status', async () => {
